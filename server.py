@@ -177,10 +177,12 @@ class GameHandler(BaseHTTPRequestHandler):
     except json.JSONDecodeError:
       return {}
 
-  def _serve_index(self) -> None:
-    index_path = os.path.join(STATIC_DIR, "index.html")
-    with open(index_path, "rb") as f:
-      body = f.read()
+def _serve_index(self) -> None:
+  base_dir = os.path.dirname(os.path.abspath(__file__))
+  index_path = os.path.join(STATIC_DIR, "index.html")
+  if not os.path.exists(index_path):
+    index_path = os.path.join(base_dir, "index.html")
+  with open(index_path, "rb") as f:
     self.send_response(HTTPStatus.OK)
     self.send_header("Content-Type", "text/html; charset=utf-8")
     self.send_header("Content-Length", str(len(body)))
