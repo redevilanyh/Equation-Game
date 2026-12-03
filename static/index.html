@@ -1,0 +1,895 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Equation Traffic Light — The Devil's Plan</title>
+  <style>
+    :root {
+      --bg: #0a0d12;
+      --panel: #131822;
+      --panel-2: #1a2130;
+      --border: #2a3447;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #f59e0b;
+      --green: #16a34a;
+      --green-glow: rgba(22, 163, 74, 0.35);
+      --yellow: #ca8a04;
+      --yellow-glow: rgba(202, 138, 4, 0.35);
+      --red: #dc2626;
+      --red-glow: rgba(220, 38, 38, 0.35);
+      --blue: #3b82f6;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: radial-gradient(circle at top, #161c28 0%, var(--bg) 65%);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+    .container {
+      width: 100%;
+      max-width: 760px;
+      padding: 18px 16px 40px;
+    }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 18px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--border);
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      cursor: pointer;
+    }
+    .lights-mini {
+      display: flex;
+      gap: 5px;
+    }
+    .dot {
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+    }
+    .dot.r { background: var(--red); box-shadow: 0 0 8px var(--red-glow); }
+    .dot.y { background: var(--yellow); box-shadow: 0 0 8px var(--yellow-glow); }
+    .dot.g { background: var(--green); box-shadow: 0 0 8px var(--green-glow); }
+    h1 {
+      font-size: 1.15rem;
+      margin: 0;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+    }
+    .subtitle {
+      font-size: 0.72rem;
+      color: var(--muted);
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px;
+      margin-bottom: 16px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+    }
+    .row {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+    .btn {
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 16px;
+      font-size: 0.92rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.08s ease, background 0.15s ease, border-color 0.15s ease;
+    }
+    .btn:hover:not(:disabled) { border-color: #4b5c7a; background: #222b3d; }
+    .btn:active:not(:disabled) { transform: scale(0.98); }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn.primary {
+      background: linear-gradient(135deg, #d97706, #b45309);
+      border-color: #f59e0b;
+      color: #fff;
+    }
+    .btn.primary:hover:not(:disabled) { background: linear-gradient(135deg, #f59e0b, #d97706); }
+    .btn.green {
+      background: linear-gradient(135deg, #16a34a, #15803d);
+      border-color: #22c55e;
+      color: #fff;
+    }
+    .btn.sm { padding: 6px 11px; font-size: 0.8rem; border-radius: 8px; }
+    input[type="text"] {
+      background: #0d1118;
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 0.95rem;
+      outline: none;
+    }
+    input[type="text"]:focus { border-color: var(--accent); }
+    .muted { color: var(--muted); font-size: 0.88rem; }
+    .error-msg {
+      color: #fca5a5;
+      background: rgba(220, 38, 38, 0.14);
+      border: 1px solid rgba(220, 38, 38, 0.4);
+      padding: 8px 12px;
+      border-radius: 8px;
+      font-size: 0.86rem;
+      margin-top: 10px;
+    }
+    .ok-msg {
+      color: #86efac;
+      background: rgba(22, 163, 74, 0.14);
+      border: 1px solid rgba(22, 163, 74, 0.4);
+      padding: 8px 12px;
+      border-radius: 8px;
+      font-size: 0.86rem;
+      margin-top: 10px;
+    }
+
+    /* 9-Cell Grid */
+    .eq-grid {
+      display: grid;
+      grid-template-columns: repeat(9, 1fr);
+      gap: 6px;
+      margin: 8px 0;
+    }
+    .cell {
+      aspect-ratio: 1 / 1.08;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: "JetBrains Mono", "Fira Code", ui-monospace, monospace;
+      font-size: clamp(1.05rem, 3.6vw, 1.45rem);
+      font-weight: 700;
+      border-radius: 9px;
+      background: #0f141e;
+      border: 2px solid var(--border);
+      user-select: none;
+      transition: transform 0.15s ease, background 0.25s ease, border-color 0.25s ease;
+    }
+    .cell.active { border-color: var(--accent); box-shadow: 0 0 10px rgba(245, 158, 11, 0.25); }
+    .cell.filled { border-color: #475569; }
+    .cell.green { background: var(--green); border-color: #22c55e; color: #fff; box-shadow: 0 0 12px var(--green-glow); }
+    .cell.yellow { background: var(--yellow); border-color: #eab308; color: #fff; box-shadow: 0 0 12px var(--yellow-glow); }
+    .cell.red { background: var(--red); border-color: #ef4444; color: #fff; box-shadow: 0 0 10px var(--red-glow); }
+
+    /* Keypad */
+    .keypad {
+      display: grid;
+      grid-template-columns: repeat(8, 1fr);
+      gap: 6px;
+      margin-top: 14px;
+    }
+    @media (max-width: 520px) {
+      .keypad { grid-template-columns: repeat(6, 1fr); }
+    }
+    .key {
+      padding: 12px 4px;
+      border-radius: 9px;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      font-family: ui-monospace, monospace;
+      font-size: 1.05rem;
+      font-weight: 700;
+      cursor: pointer;
+      text-align: center;
+      user-select: none;
+    }
+    .key:hover { background: #263145; }
+    .key:active { transform: scale(0.95); }
+    .key.op { color: #fbbf24; }
+    .key.green { background: var(--green); border-color: #22c55e; color: #fff; }
+    .key.yellow { background: var(--yellow); border-color: #eab308; color: #fff; }
+    .key.red { background: #451a1a; border-color: #7f1d1d; color: #fca5a5; opacity: 0.7; }
+    .key.wide { grid-column: span 2; font-family: inherit; font-size: 0.85rem; }
+
+    .players-bar {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .player-pill {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .player-pill.me { border-color: var(--accent); }
+    .badge {
+      font-size: 0.72rem;
+      padding: 3px 8px;
+      border-radius: 999px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    .badge.ok { background: rgba(22, 163, 74, 0.22); color: #86efac; }
+    .badge.wait { background: rgba(245, 158, 11, 0.2); color: #fcd34d; }
+    .badge.off { background: rgba(148, 163, 184, 0.15); color: var(--muted); }
+
+    .history-list {
+      max-height: 360px;
+      overflow-y: auto;
+      padding-right: 4px;
+    }
+    .turn-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+    .turn-num {
+      width: 26px;
+      font-size: 0.75rem;
+      color: var(--muted);
+      font-weight: 700;
+      text-align: right;
+    }
+    .turn-row .eq-grid { flex: 1; margin: 0; }
+    textarea.scratch {
+      width: 100%;
+      min-height: 74px;
+      background: #0d1118;
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px;
+      font-family: ui-monospace, monospace;
+      font-size: 0.9rem;
+      resize: vertical;
+    }
+    .rules-list { margin: 8px 0 0; padding-left: 18px; color: var(--muted); font-size: 0.88rem; line-height: 1.55; }
+    .rules-list li { margin-bottom: 4px; }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="brand" onclick="goHome()">
+        <div class="lights-mini">
+          <span class="dot r"></span>
+          <span class="dot y"></span>
+          <span class="dot g"></span>
+        </div>
+        <div>
+          <h1>Equation Traffic Light</h1>
+          <div class="subtitle">The Devil's Plan • Finale Game</div>
+        </div>
+      </div>
+      <button class="btn sm" onclick="toggleRules()">Rules</button>
+    </header>
+
+    <div id="rulesBox" class="card hidden">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <strong>How to Play (The Devil's Plan Rules)</strong>
+        <button class="btn sm" onclick="toggleRules()">Close</button>
+      </div>
+      <ul class="rules-list">
+        <li><strong>Secret Equation (9 Cells):</strong> Create a mathematically true 9-cell equation using <code>0–9</code> and <code>+ - × ÷ = ^</code>.</li>
+        <li><strong>Constraints:</strong> Must start and end with a digit, contain at least one <code>=</code>, have no consecutive operators (e.g. <code>++</code>), and no leading zeros (e.g. <code>05</code>). Order of operations: <code>^</code> (right-associative) → <code>× ÷</code> → <code>+ -</code>.</li>
+        <li><strong>Simultaneous Guessing:</strong> Each turn, both players submit a 9-cell guess. <em>Guesses do not have to be valid equations!</em></li>
+        <li><strong>Traffic Light Clues:</strong> 🟢 Green = exact spot, 🟡 Yellow = exists in another spot, 🔴 Red = not in equation (or over-guessed).</li>
+        <li><strong>Win Condition:</strong> First to 9 Greens wins. If both solve on the same turn, the round is replayed!</li>
+      </ul>
+    </div>
+
+    <!-- HOME VIEW -->
+    <div id="homeView">
+      <div class="card">
+        <h2 style="margin-top:0;font-size:1.1rem;">Start a 2-Player Match</h2>
+        <p class="muted">Create a room and share the URL link with your opponent on any phone or laptop.</p>
+        <div class="row" style="margin-bottom:12px;">
+          <input type="text" id="hostNameInput" placeholder="Your nickname (e.g. Ha Seok-jin)" maxlength="24" style="flex:1;min-width:180px;" />
+        </div>
+        <label class="row muted" style="margin-bottom:14px;cursor:pointer;">
+          <input type="checkbox" id="timerToggle" />
+          Enable 5-minute Setup Timer (Show Format)
+        </label>
+        <button class="btn primary" onclick="createRoom()">Create Game Room</button>
+      </div>
+
+      <div class="card">
+        <h2 style="margin-top:0;font-size:1.1rem;">Join Existing Room</h2>
+        <div class="row">
+          <input type="text" id="joinCodeInput" placeholder="6-letter Room Code (e.g. ABC123)" maxlength="8" style="text-transform:uppercase;flex:1;min-width:180px;" />
+          <button class="btn" onclick="joinByCode()">Join Room</button>
+        </div>
+        <div id="homeError" class="error-msg hidden"></div>
+      </div>
+    </div>
+
+    <!-- ROOM VIEW -->
+    <div id="roomView" class="hidden">
+      <div class="card" style="padding:12px 16px;">
+        <div class="row" style="justify-content:space-between;">
+          <div>
+            <span class="muted">Room:</span>
+            <strong id="roomCodeLabel" style="letter-spacing:0.1em;font-family:monospace;font-size:1.05rem;"></strong>
+            <span id="roundBadge" class="badge off" style="margin-left:8px;">Round 1</span>
+          </div>
+          <div class="row">
+            <button class="btn sm" onclick="copyInviteLink()" id="copyBtn">Copy Invite Link</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="players-bar">
+        <div id="p1Pill" class="player-pill">
+          <div>
+            <div id="p1Name" style="font-weight:700;">Player 1</div>
+            <div id="p1Sub" class="muted" style="font-size:0.75rem;">Seat 1</div>
+          </div>
+          <span id="p1Badge" class="badge off">Waiting</span>
+        </div>
+        <div id="p2Pill" class="player-pill">
+          <div>
+            <div id="p2Name" style="font-weight:700;">Waiting for Player 2...</div>
+            <div id="p2Sub" class="muted" style="font-size:0.75rem;">Seat 2</div>
+          </div>
+          <span id="p2Badge" class="badge off">Empty</span>
+        </div>
+      </div>
+
+      <!-- JOIN PROMPT IF VISITING LINK WITHOUT SEAT -->
+      <div id="joinSeatCard" class="card hidden">
+        <h3 style="margin-top:0;">Join Match</h3>
+        <div class="row">
+          <input type="text" id="guestNameInput" placeholder="Enter your nickname" maxlength="24" style="flex:1;" />
+          <button class="btn primary" onclick="joinCurrentRoom()">Take Seat</button>
+        </div>
+        <div id="roomError" class="error-msg hidden"></div>
+      </div>
+
+      <!-- LOBBY PHASE -->
+      <div id="lobbyCard" class="card hidden">
+        <h3 style="margin-top:0;">Lobby</h3>
+        <p class="muted">Share the invite link above with your opponent. Both players must click <strong>Ready</strong> to begin.</p>
+        <div class="row" style="margin-bottom:12px;">
+          <input type="text" id="renameInput" placeholder="Change nickname" maxlength="24" />
+          <button class="btn sm" onclick="updateName()">Save Name</button>
+        </div>
+        <button id="readyBtn" class="btn green" onclick="toggleReady()">I'm Ready</button>
+      </div>
+
+      <!-- SETUP PHASE -->
+      <div id="setupCard" class="card hidden">
+        <div class="row" style="justify-content:space-between;margin-bottom:8px;">
+          <h3 style="margin:0;">Create Your 9-Cell Secret Equation</h3>
+          <span id="setupTimerLabel" class="badge wait hidden">05:00</span>
+        </div>
+        <p class="muted" style="margin-top:0;">Your opponent will try to deduce this. Example: <code>2^3+1=9+0</code> or <code>12×3=36+0</code></p>
+
+        <div id="setupGrid" class="eq-grid"></div>
+        <div id="setupValidation" class="muted" style="font-size:0.85rem;min-height:22px;margin-top:6px;"></div>
+
+        <div id="setupKeypad" class="keypad"></div>
+        <div style="margin-top:12px;" class="row">
+          <button id="lockSecretBtn" class="btn primary" onclick="submitSecret()" disabled>Lock In Secret Equation</button>
+        </div>
+        <div id="setupLockedMsg" class="ok-msg hidden">Secret equation locked! Waiting for your opponent...</div>
+      </div>
+
+      <!-- PLAYING PHASE -->
+      <div id="playCard" class="card hidden">
+        <div class="row" style="justify-content:space-between;margin-bottom:10px;">
+          <div>
+            <strong id="turnLabel" style="font-size:1.05rem;">Turn 1</strong>
+            <span class="muted" style="margin-left:8px;">My Secret: <code id="mySecretPreview" style="color:#fbbf24;"></code></span>
+          </div>
+          <div id="oppProgressPill" class="muted" style="font-size:0.82rem;"></div>
+        </div>
+
+        <div id="historyList" class="history-list"></div>
+
+        <div style="border-top:1px solid var(--border);margin-top:12px;padding-top:12px;">
+          <div class="row" style="justify-content:space-between;margin-bottom:4px;">
+            <span class="muted" style="font-size:0.82rem;">Your 9-Cell Guess (any symbols allowed)</span>
+            <span id="guessWaitLabel" class="badge wait hidden">Waiting for opponent...</span>
+          </div>
+          <div id="guessGrid" class="eq-grid"></div>
+          <div id="guessError" class="error-msg hidden"></div>
+          <div id="playKeypad" class="keypad"></div>
+        </div>
+
+        <div style="margin-top:14px;">
+          <details>
+            <summary class="muted" style="cursor:pointer;font-size:0.85rem;">Deduction Scratchpad</summary>
+            <textarea class="scratch" placeholder="Jot down candidate equations or eliminated digits here..."></textarea>
+          </details>
+        </div>
+      </div>
+
+      <!-- FINISHED / DRAW REPLAY -->
+      <div id="resultCard" class="card hidden">
+        <h2 id="resultTitle" style="margin-top:0;"></h2>
+        <p id="resultSub" class="muted"></p>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0;">
+          <div class="card" style="margin:0;padding:12px;background:var(--panel-2);">
+            <div class="muted" id="resP1Label">Player 1 Secret</div>
+            <div id="resP1Secret" style="font-family:monospace;font-size:1.2rem;font-weight:700;margin-top:4px;letter-spacing:0.12em;"></div>
+          </div>
+          <div class="card" style="margin:0;padding:12px;background:var(--panel-2);">
+            <div class="muted" id="resP2Label">Player 2 Secret</div>
+            <div id="resP2Secret" style="font-family:monospace;font-size:1.2rem;font-weight:700;margin-top:4px;letter-spacing:0.12em;"></div>
+          </div>
+        </div>
+        <button id="rematchBtn" class="btn primary" onclick="requestRematch()">Play Next Round</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const KEYS = ["1","2","3","4","5","6","7","8","9","0","+","-","×","÷","=","^"];
+    let currentRoomId = null;
+    let playerToken = null;
+    let gameState = null;
+    let eventSource = null;
+    let inputBuffer = "";
+    let timerInterval = null;
+    let validateTimeout = null;
+
+    function goHome() {
+      if (eventSource) { eventSource.close(); eventSource = null; }
+      history.pushState({}, "", "/");
+      route();
+    }
+
+    function toggleRules() {
+      document.getElementById("rulesBox").classList.toggle("hidden");
+    }
+
+    function tokenKey(roomId) {
+      return `etl_token_${roomId}`;
+    }
+
+    function route() {
+      const m = window.location.pathname.match(/^\/room\/([A-Za-z0-9]+)$/);
+      if (m) {
+        currentRoomId = m[1].toUpperCase();
+        playerToken = localStorage.getItem(tokenKey(currentRoomId));
+        document.getElementById("homeView").classList.add("hidden");
+        document.getElementById("roomView").classList.remove("hidden");
+        document.getElementById("roomCodeLabel").textContent = currentRoomId;
+        connectRoom();
+      } else {
+        currentRoomId = null;
+        document.getElementById("homeView").classList.remove("hidden");
+        document.getElementById("roomView").classList.add("hidden");
+      }
+    }
+
+    window.addEventListener("popstate", route);
+
+    async function api(url, method = "GET", body = null) {
+      const opts = { method, headers: {} };
+      if (body !== null) {
+        opts.headers["Content-Type"] = "application/json";
+        opts.body = JSON.stringify(body);
+      }
+      const res = await fetch(url, opts);
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || "Request failed");
+      return data;
+    }
+
+    async function createRoom() {
+      const name = document.getElementById("hostNameInput").value.trim() || "Player 1";
+      const timerEnabled = document.getElementById("timerToggle").checked;
+      const res = await api("/api/rooms", "POST", { name, timerEnabled });
+      localStorage.setItem(tokenKey(res.roomId), res.playerToken);
+      history.pushState({}, "", `/room/${res.roomId}`);
+      route();
+    }
+
+    function joinByCode() {
+      const code = document.getElementById("joinCodeInput").value.trim().toUpperCase();
+      if (!code) return;
+      history.pushState({}, "", `/room/${code}`);
+      route();
+    }
+
+    async function connectRoom() {
+      if (eventSource) { eventSource.close(); eventSource = null; }
+      const url = `/api/rooms/${currentRoomId}/events${playerToken ? `?token=${encodeURIComponent(playerToken)}` : ""}`;
+      eventSource = new EventSource(url);
+      eventSource.onmessage = (ev) => {
+        const prevPhase = gameState ? gameState.phase : null;
+        const prevTurn = gameState ? gameState.turn : null;
+        gameState = JSON.parse(ev.data);
+        if (gameState.phase !== prevPhase || gameState.turn !== prevTurn) {
+          inputBuffer = "";
+        }
+        renderState();
+      };
+      eventSource.onerror = async () => {
+        // Fallback check if room doesn't exist
+        try {
+          await api(`/api/rooms/${currentRoomId}/state${playerToken ? `?token=${encodeURIComponent(playerToken)}` : ""}`);
+        } catch (e) {
+          document.getElementById("homeError").textContent = e.message;
+          document.getElementById("homeError").classList.remove("hidden");
+          goHome();
+        }
+      };
+    }
+
+    async function joinCurrentRoom() {
+      const errEl = document.getElementById("roomError");
+      errEl.classList.add("hidden");
+      try {
+        const name = document.getElementById("guestNameInput").value.trim() || "Player 2";
+        const res = await api(`/api/rooms/${currentRoomId}/join`, "POST", { name, token: playerToken });
+        playerToken = res.playerToken;
+        localStorage.setItem(tokenKey(currentRoomId), playerToken);
+        connectRoom();
+      } catch (e) {
+        errEl.textContent = e.message;
+        errEl.classList.remove("hidden");
+      }
+    }
+
+    async function updateName() {
+      const name = document.getElementById("renameInput").value.trim();
+      if (!name || !playerToken) return;
+      await api(`/api/rooms/${currentRoomId}/name`, "POST", { token: playerToken, name });
+    }
+
+    async function toggleReady() {
+      await api(`/api/rooms/${currentRoomId}/ready`, "POST", { token: playerToken });
+    }
+
+    function copyInviteLink() {
+      navigator.clipboard.writeText(window.location.href);
+      const btn = document.getElementById("copyBtn");
+      btn.textContent = "Copied!";
+      setTimeout(() => (btn.textContent = "Copy Invite Link"), 1800);
+    }
+
+    function renderGrid(containerId, chars, feedback = null, showActive = false) {
+      const el = document.getElementById(containerId);
+      el.innerHTML = "";
+      for (let i = 0; i < 9; i++) {
+        const cell = document.createElement("div");
+        cell.className = "cell";
+        const ch = chars[i] || "";
+        cell.textContent = ch;
+        if (feedback && feedback[i]) {
+          cell.classList.add(feedback[i]);
+        } else {
+          if (ch) cell.classList.add("filled");
+          if (showActive && i === chars.length && chars.length < 9) cell.classList.add("active");
+        }
+        el.appendChild(cell);
+      }
+    }
+
+    function getKeyStatusMap() {
+      const rank = { red: 1, yellow: 2, green: 3 };
+      const map = {};
+      if (!gameState || !gameState.myHistory) return map;
+      for (const item of gameState.myHistory) {
+        for (let i = 0; i < 9; i++) {
+          const ch = item.guess[i];
+          const fb = item.feedback[i];
+          if (!map[ch] || rank[fb] > rank[map[ch]]) {
+            map[ch] = fb;
+          }
+        }
+      }
+      return map;
+    }
+
+    function renderKeypad(containerId, mode) {
+      const el = document.getElementById(containerId);
+      el.innerHTML = "";
+      const keyMap = mode === "play" ? getKeyStatusMap() : {};
+      for (const k of KEYS) {
+        const btn = document.createElement("button");
+        btn.className = "key" + ("0123456789".includes(k) ? "" : " op");
+        if (keyMap[k]) btn.classList.add(keyMap[k]);
+        btn.textContent = k;
+        btn.onclick = () => pressKey(k);
+        el.appendChild(btn);
+      }
+      const back = document.createElement("button");
+      back.className = "key wide";
+      back.textContent = "⌫ Back";
+      back.onclick = () => backspaceKey();
+      el.appendChild(back);
+
+      const clr = document.createElement("button");
+      clr.className = "key wide";
+      clr.textContent = "Clear";
+      clr.onclick = () => clearBuffer();
+      el.appendChild(clr);
+
+      if (mode === "play") {
+        const sub = document.createElement("button");
+        sub.className = "key wide primary";
+        sub.style.background = "#d97706";
+        sub.style.borderColor = "#f59e0b";
+        sub.textContent = "Submit Guess";
+        sub.disabled = inputBuffer.length !== 9 || !!gameState.myPendingGuess;
+        sub.onclick = () => submitGuess();
+        el.appendChild(sub);
+      }
+    }
+
+    function pressKey(k) {
+      if (!gameState) return;
+      if (gameState.phase === "setup" && gameState.mySecret) return;
+      if (gameState.phase === "playing" && gameState.myPendingGuess) return;
+      if (inputBuffer.length >= 9) return;
+      inputBuffer += k;
+      onBufferChange();
+    }
+
+    function backspaceKey() {
+      if (inputBuffer.length === 0) return;
+      inputBuffer = inputBuffer.slice(0, -1);
+      onBufferChange();
+    }
+
+    function clearBuffer() {
+      inputBuffer = "";
+      onBufferChange();
+    }
+
+    function onBufferChange() {
+      if (!gameState) return;
+      if (gameState.phase === "setup") {
+        renderGrid("setupGrid", inputBuffer, null, true);
+        scheduleSecretValidation();
+      } else if (gameState.phase === "playing") {
+        renderGrid("guessGrid", inputBuffer, null, true);
+        renderKeypad("playKeypad", "play");
+      }
+    }
+
+    function scheduleSecretValidation() {
+      clearTimeout(validateTimeout);
+      const valEl = document.getElementById("setupValidation");
+      const lockBtn = document.getElementById("lockSecretBtn");
+      if (inputBuffer.length < 9) {
+        valEl.textContent = `${inputBuffer.length}/9 cells entered`;
+        valEl.style.color = "var(--muted)";
+        lockBtn.disabled = true;
+        return;
+      }
+      validateTimeout = setTimeout(async () => {
+        try {
+          const res = await api("/api/validate-secret", "POST", { equation: inputBuffer });
+          if (res.ok) {
+            valEl.textContent = "✓ Valid 9-cell equation! Ready to lock in.";
+            valEl.style.color = "#86efac";
+            lockBtn.disabled = false;
+          } else {
+            valEl.textContent = "✗ " + res.error;
+            valEl.style.color = "#fca5a5";
+            lockBtn.disabled = true;
+          }
+        } catch (e) {
+          lockBtn.disabled = true;
+        }
+      }, 120);
+    }
+
+    async function submitSecret() {
+      await api(`/api/rooms/${currentRoomId}/secret`, "POST", {
+        token: playerToken,
+        equation: inputBuffer,
+      });
+    }
+
+    async function submitGuess() {
+      const errEl = document.getElementById("guessError");
+      errEl.classList.add("hidden");
+      try {
+        await api(`/api/rooms/${currentRoomId}/guess`, "POST", {
+          token: playerToken,
+          guess: inputBuffer,
+        });
+      } catch (e) {
+        errEl.textContent = e.message;
+        errEl.classList.remove("hidden");
+      }
+    }
+
+    async function requestRematch() {
+      await api(`/api/rooms/${currentRoomId}/rematch`, "POST", { token: playerToken });
+    }
+
+    window.addEventListener("keydown", (e) => {
+      if (!gameState || (gameState.phase !== "setup" && gameState.phase !== "playing")) return;
+      if (["INPUT", "TEXTAREA"].includes(document.activeElement.tagName)) return;
+      if (e.key === "Backspace") { e.preventDefault(); backspaceKey(); return; }
+      if (e.key === "Enter") {
+        e.preventDefault();
+        if (gameState.phase === "setup" && !document.getElementById("lockSecretBtn").disabled) submitSecret();
+        if (gameState.phase === "playing" && inputBuffer.length === 9 && !gameState.myPendingGuess) submitGuess();
+        return;
+      }
+      let ch = e.key;
+      if (ch === "*") ch = "×";
+      if (ch === "/") ch = "÷";
+      if (KEYS.includes(ch)) { e.preventDefault(); pressKey(ch); }
+    });
+
+    function updateTimer() {
+      clearInterval(timerInterval);
+      const label = document.getElementById("setupTimerLabel");
+      if (!gameState || gameState.phase !== "setup" || !gameState.setupDeadline) {
+        label.classList.add("hidden");
+        return;
+      }
+      label.classList.remove("hidden");
+      const tick = () => {
+        const rem = Math.max(0, Math.floor(gameState.setupDeadline - Date.now() / 1000));
+        const m = String(Math.floor(rem / 60)).padStart(2, "0");
+        const s = String(rem % 60).padStart(2, "0");
+        label.textContent = `${m}:${s}`;
+      };
+      tick();
+      timerInterval = setInterval(tick, 1000);
+    }
+
+    function renderPlayerPill(seat, pData) {
+      const pill = document.getElementById(`p${seat}Pill`);
+      const nameEl = document.getElementById(`p${seat}Name`);
+      const subEl = document.getElementById(`p${seat}Sub`);
+      const badge = document.getElementById(`p${seat}Badge`);
+      const isMe = gameState.viewerSeat === seat;
+      pill.classList.toggle("me", isMe);
+
+      if (!pData) {
+        nameEl.textContent = `Waiting for Player ${seat}...`;
+        subEl.textContent = `Seat ${seat}`;
+        badge.className = "badge off";
+        badge.textContent = "Empty";
+        return;
+      }
+      nameEl.textContent = pData.name + (isMe ? " (You)" : "");
+      subEl.textContent = `Seat ${seat}`;
+      if (gameState.phase === "lobby") {
+        badge.className = pData.ready ? "badge ok" : "badge wait";
+        badge.textContent = pData.ready ? "Ready" : "Not Ready";
+      } else if (gameState.phase === "setup") {
+        badge.className = pData.hasSecret ? "badge ok" : "badge wait";
+        badge.textContent = pData.hasSecret ? "Locked" : "Building";
+      } else if (gameState.phase === "playing") {
+        badge.className = pData.hasPendingGuess ? "badge ok" : "badge wait";
+        badge.textContent = pData.hasPendingGuess ? "Submitted" : "Thinking";
+      } else {
+        badge.className = "badge ok";
+        badge.textContent = gameState.winnerSeat === seat ? "Winner" : "Finished";
+      }
+    }
+
+    function renderState() {
+      if (!gameState) return;
+      document.getElementById("roundBadge").textContent = `Round ${gameState.roundNumber}`;
+      renderPlayerPill(1, gameState.players["1"]);
+      renderPlayerPill(2, gameState.players["2"]);
+
+      const hasSeat = gameState.viewerSeat !== null;
+      document.getElementById("joinSeatCard").classList.toggle("hidden", hasSeat);
+      document.getElementById("lobbyCard").classList.toggle("hidden", !hasSeat || gameState.phase !== "lobby");
+      document.getElementById("setupCard").classList.toggle("hidden", !hasSeat || gameState.phase !== "setup");
+      document.getElementById("playCard").classList.toggle("hidden", !hasSeat || gameState.phase !== "playing");
+      document.getElementById("resultCard").classList.toggle("hidden", !["finished", "draw_replay"].includes(gameState.phase));
+
+      if (!hasSeat) return;
+
+      if (gameState.phase === "lobby") {
+        const me = gameState.players[String(gameState.viewerSeat)];
+        document.getElementById("readyBtn").textContent = me && me.ready ? "Cancel Ready" : "I'm Ready";
+      }
+
+      if (gameState.phase === "setup") {
+        updateTimer();
+        const locked = !!gameState.mySecret;
+        document.getElementById("setupLockedMsg").classList.toggle("hidden", !locked);
+        document.getElementById("lockSecretBtn").classList.toggle("hidden", locked);
+        document.getElementById("setupKeypad").classList.toggle("hidden", locked);
+        renderGrid("setupGrid", locked ? gameState.mySecret : inputBuffer, null, !locked);
+        if (!locked) {
+          renderKeypad("setupKeypad", "setup");
+          scheduleSecretValidation();
+        }
+      }
+
+      if (gameState.phase === "playing") {
+        document.getElementById("turnLabel").textContent = `Turn ${gameState.turn}`;
+        document.getElementById("mySecretPreview").textContent = gameState.mySecret || "";
+
+        const opp = gameState.players[String(gameState.opponentSeat)];
+        const oppPill = document.getElementById("oppProgressPill");
+        if (opp && opp.historyCounts && opp.historyCounts.length > 0) {
+          const last = opp.historyCounts[opp.historyCounts.length - 1];
+          oppPill.textContent = `Opponent Turn ${last.turn}: 🟢 ${last.greens}  🟡 ${last.yellows}`;
+        } else {
+          oppPill.textContent = "Opponent: No guesses yet";
+        }
+
+        const histEl = document.getElementById("historyList");
+        histEl.innerHTML = "";
+        for (const item of gameState.myHistory) {
+          const row = document.createElement("div");
+          row.className = "turn-row";
+          const num = document.createElement("div");
+          num.className = "turn-num";
+          num.textContent = `#${item.turn}`;
+          const grid = document.createElement("div");
+          grid.className = "eq-grid";
+          for (let i = 0; i < 9; i++) {
+            const c = document.createElement("div");
+            c.className = `cell ${item.feedback[i]}`;
+            c.textContent = item.guess[i];
+            grid.appendChild(c);
+          }
+          row.appendChild(num);
+          row.appendChild(grid);
+          histEl.appendChild(row);
+        }
+        histEl.scrollTop = histEl.scrollHeight;
+
+        const waiting = !!gameState.myPendingGuess;
+        document.getElementById("guessWaitLabel").classList.toggle("hidden", !waiting);
+        renderGrid("guessGrid", waiting ? gameState.myPendingGuess : inputBuffer, null, !waiting);
+        renderKeypad("playKeypad", "play");
+      }
+
+      if (gameState.phase === "finished" || gameState.phase === "draw_replay") {
+        const p1 = gameState.players["1"];
+        const p2 = gameState.players["2"];
+        document.getElementById("resP1Label").textContent = `${p1 ? p1.name : "Player 1"} Secret`;
+        document.getElementById("resP2Label").textContent = `${p2 ? p2.name : "Player 2"} Secret`;
+        document.getElementById("resP1Secret").textContent = p1 ? p1.secret : "";
+        document.getElementById("resP2Secret").textContent = p2 ? p2.secret : "";
+
+        const title = document.getElementById("resultTitle");
+        const sub = document.getElementById("resultSub");
+        const btn = document.getElementById("rematchBtn");
+        if (gameState.phase === "draw_replay") {
+          title.textContent = "⚡ Simultaneous Solve — Draw!";
+          sub.textContent = `Both players cracked the equation on Turn ${gameState.turn}. Per The Devil's Plan rules, replay the round!`;
+          btn.textContent = "Replay Tie-Breaker Round";
+        } else {
+          const winner = gameState.players[String(gameState.winnerSeat)];
+          const iWon = gameState.winnerSeat === gameState.viewerSeat;
+          title.textContent = iWon ? "🏆 Victory! You Cracked the Equation!" : `💀 ${winner ? winner.name : "Opponent"} Wins!`;
+          sub.textContent = `Solved in ${gameState.turn} turn${gameState.turn === 1 ? "" : "s"}.`;
+          btn.textContent = "Play Next Round";
+        }
+      }
+    }
+
+    route();
+  </script>
+</body>
+</html>
